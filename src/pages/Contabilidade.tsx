@@ -75,6 +75,47 @@ export default function Contabilidade() {
 
   const saldoMensal = totalEntradasMes - totalSaidasMes;
 
+  function printMovements() {
+    if (!mes) {
+      window.alert("Seleciona o mês que pretendes imprimir.");
+      return;
+    }
+    const rows = allMovements.filter((m) =>
+      String(m.date).slice(0, 7) === `${ano}-${mes}` &&
+      (!categoriaFiltro || m.category?.toLowerCase() === categoriaFiltro.toLowerCase()) &&
+      (!tipoFiltro || m.type === tipoFiltro)
+    );
+    const entradas = rows.filter(m => m.type === "entrada").reduce((a, m) => a + Number(m.value), 0);
+    const saidas = rows.filter(m => m.type === "saida").reduce((a, m) => a + Number(m.value), 0);
+    const money = (n: number) => n.toLocaleString("pt-PT", { style: "currency", currency: "EUR" });
+    const escape = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[c] || c));
+    const periodo = new Date(Number(ano), Number(mes) - 1, 1).toLocaleDateString("pt-PT", {month: "long", year: "numeric"});
+    const popup = window.open("", "_blank");
+    if (!popup) {
+      window.alert("Permite janelas pop-up para imprimir os movimentos.");
+      return;
+    }
+    popup.document.open();
+    popup.document.write(`<!doctype html><html lang="pt"><head><meta charset="utf-8"><title>Contabilidade - ${escape(periodo)}</title><style>
+      @page { size: A4 portrait; margin: 12mm; }
+      body { font: 11px Arial, sans-serif; color: #111; background: white; margin: 0; }
+      h1 { font-size: 21px; margin-bottom: 4px; } h2 { font-size: 14px; }
+      table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+      th, td { border: 1px solid #bbb; padding: 6px; text-align: left; overflow-wrap: anywhere; }
+      th { background: #eee; } thead { display: table-header-group; } tr { break-inside: avoid; }
+      .money { text-align: right; } .totals { margin-top: 16px; line-height: 1.8; break-inside: avoid; }
+      @media print { button { display: none; } }
+    </style></head><body><h1>Contabilidade — Movimentos</h1><h2>${escape(periodo)}</h2>
+    <p>Categoria: ${escape(categoriaFiltro || "Todas")} | Tipo: ${escape(tipoFiltro || "Entradas e saídas")} | ${rows.length} movimentos</p>
+    <table><colgroup><col style="width:13%"><col style="width:10%"><col style="width:18%"><col style="width:24%"><col style="width:21%"><col style="width:14%"></colgroup><thead><tr><th>Data</th><th>Tipo</th><th>Categoria</th><th>Descrição</th><th>Observações</th><th class="money">Valor</th></tr></thead><tbody>
+    ${rows.map(m => `<tr><td>${escape(String(m.date).slice(0,10).split("-").reverse().join("/"))}</td><td>${m.type === "entrada" ? "Entrada" : "Saída"}</td><td>${escape(m.category)}</td><td>${escape(m.description || "-")}</td><td>${escape(m.obs || "-")}</td><td class="money">${escape(money((m.type === "entrada" ? 1 : -1) * Number(m.value)))}</td></tr>`).join("") || '<tr><td colspan="6">Sem movimentos no período.</td></tr>'}
+    </tbody></table><div class="totals">Entradas: ${escape(money(entradas))}<br>Saídas: ${escape(money(saidas))}<br><strong>Saldo dos movimentos: ${escape(money(entradas - saidas))}</strong></div>
+    <button onclick="window.print()">Imprimir / Guardar PDF</button></body></html>`);
+    popup.document.close();
+    popup.focus();
+    popup.setTimeout(() => popup.print(), 250);
+  }
+
   async function saveMovement() {
     if (!value || !date) return;
 
@@ -226,7 +267,7 @@ export default function Contabilidade() {
         </div>
       </div>
 
-      <div className="flex space-x-4 mb-6">
+      <div className="flex flex-wrap gap-4 mb-6">
         <select value={mes} onChange={(e) => setMes(e.target.value)} className="border p-2 rounded bg-white text-black">
           <option value="">Todos os meses</option>
           <option value="01">Janeiro</option>
@@ -272,13 +313,16 @@ export default function Contabilidade() {
         </select>
       </div>
 
-      <div className="flex space-x-4 mb-6">
+      <div className="flex flex-wrap gap-4 mb-6">
         <button onClick={() => { resetForm(); setType("entrada"); setModalOpen(true); }} className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded">
           Adicionar Entrada
         </button>
 
         <button onClick={() => { resetForm(); setType("saida"); setModalOpen(true); }} className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded">
           Adicionar Saída
+        </button>
+        <button type="button" onClick={printMovements} disabled={loading} className="bg-secondary text-primary px-4 py-2 rounded font-semibold disabled:opacity-50">
+          Imprimir Movimentos
         </button>
       </div>
 
