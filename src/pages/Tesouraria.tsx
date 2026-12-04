@@ -123,6 +123,39 @@ export default function Tesouraria() {
   const nomesMeses = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
   const nomeMesSelecionado = mes ? nomesMeses[Number(mes) - 1] : "";
 
+  function imprimirMovimentos() {
+    if (!mes || loading) return;
+    const janela = window.open("", "_blank");
+    if (!janela) {
+      window.alert("Permite janelas pop-up para imprimir os movimentos.");
+      return;
+    }
+    const escapar = (texto: unknown) => String(texto ?? "").replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c] || c));
+    const euros = (v: number) => v.toLocaleString("pt-PT", { style: "currency", currency: "EUR" });
+    const linhas = [...movimentosDoMesSelecionado].sort(compararMovimentos).map((m) => `
+      <tr><td>${escapar(String(m.date).slice(0, 10).split("-").reverse().join("/"))}</td>
+      <td>${m.type === "entrada" ? "Entrada" : "Saída"}</td>
+      <td>${escapar(m.category)}</td><td>${escapar(m.description || "-")}</td>
+      <td class="num">${euros((m.type === "entrada" ? 1 : -1) * Number(m.value))}</td>
+      <td class="num">${euros(Number(saldosPorMovimento.get(m.id) ?? 0))}</td></tr>`).join("");
+    janela.document.open();
+    janela.document.write(`<!doctype html><html lang="pt-PT"><head><meta charset="utf-8">
+      <title>Tesouraria - ${escapar(nomeMesSelecionado)} ${escapar(ano)}</title>
+      <style>@page{size:A4 portrait;margin:12mm}body{font:12px Arial,sans-serif;color:#111;background:#fff;margin:0}h1{font-size:22px;margin:0 0 8px}h2{font-size:15px;margin:0 0 16px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:6px;text-align:left;overflow-wrap:anywhere}th{background:#eee}thead{display:table-header-group}tr{break-inside:avoid}.num{text-align:right;white-space:nowrap}.resumo{margin:0 0 18px;line-height:1.7;break-inside:avoid}</style></head><body>
+      <h1>Tesouraria — Movimentos</h1><h2>${escapar(nomeMesSelecionado)} de ${escapar(ano)}</h2>
+      <div class="resumo">Saldo inicial: <strong>${euros(saldoInicioMes ?? 0)}</strong><br>
+      Entradas: ${euros(entradasMesSelecionado)}<br>Saídas: ${euros(saidasMesSelecionado)}<br>
+      Movimento líquido: ${euros(entradasMesSelecionado - saidasMesSelecionado)}<br>
+      Saldo final de caixa: <strong>${euros(saldoAteMesSelecionado ?? 0)}</strong></div>
+      <table><thead><tr><th>Data</th><th>Tipo</th><th>Categoria</th><th>Descrição</th><th>Valor</th><th>Saldo acumulado</th></tr></thead>
+      <tbody>${linhas || '<tr><td colspan="6">Sem movimentos neste mês.</td></tr>'}</tbody></table></body></html>`);
+    janela.document.close();
+    janela.focus();
+    janela.print();
+  }
+
   async function saveMovement() {
     if (!value || !date) return;
 
@@ -297,7 +330,7 @@ export default function Tesouraria() {
       </div>
 
       {/* BOTÕES */}
-      <div className="flex space-x-4 mb-6">
+      <div className="flex flex-wrap gap-4 mb-6">
         <button
           onClick={() => {
             resetForm();
@@ -318,6 +351,15 @@ export default function Tesouraria() {
           className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded"
         >
           Adicionar Saída
+        </button>
+        <button
+          type="button"
+          onClick={imprimirMovimentos}
+          disabled={!mes || loading}
+          title={!mes ? "Seleciona um mês para imprimir" : "Imprimir todos os movimentos do mês"}
+          className="bg-secondary text-primary font-semibold px-4 py-2 rounded disabled:opacity-50"
+        >
+          Imprimir Movimentos
         </button>
       </div>
 
